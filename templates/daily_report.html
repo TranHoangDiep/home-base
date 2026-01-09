@@ -1,0 +1,366 @@
+{% extends "base.html" %}
+
+{% block title %}Daily System Health Report - Dashboard{% endblock %}
+
+{% block content %}
+<!-- Error Display -->
+{% if error %}
+<div class="alert alert-error">
+    <svg class="alert-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
+    <div>
+        <h3 class="alert-title">Error</h3>
+        <p class="alert-message">{{ error }}</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Overview Section -->
+{% if overview %}
+<section class="section">
+    <h2 class="section-title">System Overview</h2>
+
+    <div class="cards-grid">
+        <!-- Total Hosts Card -->
+        <div class="card card-neutral">
+            <div class="card-header">
+                <h3 class="card-title">Total Hosts</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                    <line x1="8" y1="21" x2="16" y2="21"></line>
+                    <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+            </div>
+            <div class="card-value">{{ overview.total_hosts }}</div>
+            <div class="card-footer">Monitored Systems</div>
+        </div>
+
+        <!-- OK Hosts Card -->
+        <div class="card card-ok">
+            <div class="card-header">
+                <h3 class="card-title">Healthy</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+            <div class="card-value">{{ overview.ok_count }}</div>
+            <div class="card-footer">No Issues Detected</div>
+        </div>
+
+        <!-- Warning Hosts Card -->
+        <div class="card card-warning">
+            <div class="card-header">
+                <h3 class="card-title">Warning</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z">
+                    </path>
+                    <line x1="12" y1="9" x2="12" y2="13"></line>
+                    <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+            </div>
+            <div class="card-value">{{ overview.warning_count }}</div>
+            <div class="card-footer">Needs Attention</div>
+        </div>
+
+        <!-- Critical Hosts Card -->
+        <div class="card card-critical">
+            <div class="card-header">
+                <h3 class="card-title">Critical</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="12" y1="8" x2="12" y2="12"></line>
+                    <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                </svg>
+            </div>
+            <div class="card-value">{{ overview.critical_count }}</div>
+            <div class="card-footer">Immediate Action Required</div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- CPU Section -->
+{% if cpu_data %}
+<section class="section">
+    <h2 class="section-title">CPU Usage</h2>
+
+    <div class="metric-summary">
+        <div class="metric-summary-item">
+            <span class="metric-label">Average CPU:</span>
+            <span class="metric-value">{{ cpu_data.average_cpu }}%</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">Hosts Monitored:</span>
+            <span class="metric-value">{{ cpu_data.total_hosts }}</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">High Usage (>{{ config.CPU_WARNING_THRESHOLD }}%):</span>
+            <span class="metric-value {% if cpu_data.high_cpu_hosts|length > 0 %}text-warning{% endif %}">
+                {{ cpu_data.high_cpu_hosts|length }}
+            </span>
+        </div>
+    </div>
+
+    {% if cpu_data.high_cpu_hosts|length > 0 %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Host</th>
+                    <th>CPU Usage</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for host in cpu_data.high_cpu_hosts %}
+                <tr>
+                    <td class="font-mono">{{ host.instance }}</td>
+                    <td>
+                        <div class="progress-bar">
+                            <div class="progress-fill {{ host.color }}" style="width: {{ host.cpu_percent }}%"></div>
+                            <span class="progress-text">{{ host.cpu_percent }}%</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge {{ host.color }}">{{ host.status }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <svg class="empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <p class="empty-text">All hosts have normal CPU usage</p>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<!-- Memory Section -->
+{% if memory_data %}
+<section class="section">
+    <h2 class="section-title">Memory Usage</h2>
+
+    <div class="metric-summary">
+        <div class="metric-summary-item">
+            <span class="metric-label">Average Memory:</span>
+            <span class="metric-value">{{ memory_data.average_memory }}%</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">Hosts Monitored:</span>
+            <span class="metric-value">{{ memory_data.total_hosts }}</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">High Usage (>{{ config.MEMORY_WARNING_THRESHOLD }}%):</span>
+            <span class="metric-value {% if memory_data.high_memory_hosts|length > 0 %}text-warning{% endif %}">
+                {{ memory_data.high_memory_hosts|length }}
+            </span>
+        </div>
+    </div>
+
+    {% if memory_data.high_memory_hosts|length > 0 %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Host</th>
+                    <th>Memory Usage</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for host in memory_data.high_memory_hosts %}
+                <tr>
+                    <td class="font-mono">{{ host.instance }}</td>
+                    <td>
+                        <div class="progress-bar">
+                            <div class="progress-fill {{ host.color }}" style="width: {{ host.memory_percent }}%"></div>
+                            <span class="progress-text">{{ host.memory_percent }}%</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge {{ host.color }}">{{ host.status }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <svg class="empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <p class="empty-text">All hosts have normal memory usage</p>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<!-- Disk Section -->
+{% if disk_data %}
+<section class="section">
+    <h2 class="section-title">Disk Usage</h2>
+
+    <div class="metric-summary">
+        <div class="metric-summary-item">
+            <span class="metric-label">Total Disks:</span>
+            <span class="metric-value">{{ disk_data.total_disks }}</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">High Usage (>{{ config.DISK_WARNING_THRESHOLD }}%):</span>
+            <span class="metric-value {% if disk_data.high_disk_usage|length > 0 %}text-warning{% endif %}">
+                {{ disk_data.high_disk_usage|length }}
+            </span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">Critical (>{{ config.DISK_CRITICAL_THRESHOLD }}%):</span>
+            <span class="metric-value {% if disk_data.critical_disks|length > 0 %}text-critical{% endif %}">
+                {{ disk_data.critical_disks|length }}
+            </span>
+        </div>
+    </div>
+
+    {% if disk_data.high_disk_usage|length > 0 %}
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Host</th>
+                    <th>Mountpoint</th>
+                    <th>Device</th>
+                    <th>Disk Usage</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for disk in disk_data.high_disk_usage %}
+                <tr>
+                    <td class="font-mono">{{ disk.instance }}</td>
+                    <td class="font-mono">{{ disk.mountpoint }}</td>
+                    <td class="font-mono text-sm">{{ disk.device }}</td>
+                    <td>
+                        <div class="progress-bar">
+                            <div class="progress-fill {{ disk.color }}" style="width: {{ disk.disk_percent }}%"></div>
+                            <span class="progress-text">{{ disk.disk_percent }}%</span>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge {{ disk.color }}">{{ disk.status }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <svg class="empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <polyline points="20 6 9 17 4 12"></polyline>
+        </svg>
+        <p class="empty-text">All disks have normal usage</p>
+    </div>
+    {% endif %}
+</section>
+{% endif %}
+
+<!-- Availability Section -->
+{% if availability_data %}
+<section class="section">
+    <h2 class="section-title">Node Availability</h2>
+
+    <div class="metric-summary">
+        <div class="metric-summary-item">
+            <span class="metric-label">Total Nodes:</span>
+            <span class="metric-value">{{ availability_data.total_nodes }}</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">Up:</span>
+            <span class="metric-value text-ok">{{ availability_data.up_count }}</span>
+        </div>
+        <div class="metric-summary-item">
+            <span class="metric-label">Down:</span>
+            <span class="metric-value {% if availability_data.down_count > 0 %}text-critical{% endif %}">
+                {{ availability_data.down_count }}
+            </span>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Host</th>
+                    <th>Job</th>
+                    <th>Status</th>
+                    {% if uptime_data and uptime_data.success %}
+                    <th>24h Uptime</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for node in availability_data.nodes %}
+                <tr>
+                    <td class="font-mono">{{ node.instance }}</td>
+                    <td>{{ node.job }}</td>
+                    <td>
+                        <span class="badge {{ node.color }}">
+                            {% if node.is_up %}
+                            <svg class="badge-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            {% else %}
+                            <svg class="badge-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                            {% endif %}
+                            {{ node.status }}
+                        </span>
+                    </td>
+                    {% if uptime_data and uptime_data.success %}
+                    <td>
+                        {% set uptime_item = uptime_data.uptime_data | selectattr('instance', 'equalto', node.instance)
+                        | first %}
+                        {% if uptime_item %}
+                        <span class="badge {{ uptime_item.color }}">{{ uptime_item.uptime_percent }}%</span>
+                        {% else %}
+                        <span class="text-muted">N/A</span>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<!-- Auto-refresh Control -->
+<div class="refresh-control">
+    <button id="refreshBtn" class="btn btn-primary">
+        <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+        </svg>
+        Refresh Now
+    </button>
+    <label class="toggle-label">
+        <input type="checkbox" id="autoRefresh" class="toggle-input">
+        <span class="toggle-slider"></span>
+        <span class="toggle-text">Auto-refresh (5 min)</span>
+    </label>
+</div>
+
+{% endblock %}

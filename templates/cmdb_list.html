@@ -1,0 +1,459 @@
+{% extends "base.html" %}
+
+{% block title %}CMDB - Device Management{% endblock %}
+
+{% block content %}
+<!-- Error Display -->
+{% if error %}
+<div class="alert alert-error">
+    <svg class="alert-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="12" y1="8" x2="12" y2="12"></line>
+        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+    </svg>
+    <div>
+        <h3 class="alert-title">Error</h3>
+        <p class="alert-message">{{ error }}</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- CMDB Header -->
+<section class="section">
+    <div class="cmdb-header">
+        <div>
+            <h2 class="section-title">Configuration Management Database</h2>
+            <p class="section-subtitle">Device and Infrastructure CI Management</p>
+        </div>
+    </div>
+
+    <!-- Statistics Cards -->
+    {% if stats %}
+    <div class="cards-grid cards-grid-5">
+        <div class="card card-neutral">
+            <div class="card-header">
+                <h3 class="card-title">Total CIs</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+                </svg>
+            </div>
+            <div class="card-value">{{ stats.total_cis }}</div>
+            <div class="card-footer">Configuration Items</div>
+        </div>
+
+        <div class="card card-ok">
+            <div class="card-header">
+                <h3 class="card-title">Active</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+            <div class="card-value">{{ stats.by_status.active or 0 }}</div>
+            <div class="card-footer">In Production</div>
+        </div>
+
+        <div class="card card-warning">
+            <div class="card-header">
+                <h3 class="card-title">Maintenance</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+            </div>
+            <div class="card-value">{{ stats.by_status.maintenance or 0 }}</div>
+            <div class="card-footer">Under Maintenance</div>
+        </div>
+
+        <div class="card card-neutral">
+            <div class="card-header">
+                <h3 class="card-title">Monitoring</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                </svg>
+            </div>
+            <div class="card-value">{{ stats.monitoring.up or 0 }}/{{ stats.total_cis }}</div>
+            <div class="card-footer">Hosts Up</div>
+        </div>
+
+        <div class="card card-muted">
+            <div class="card-header">
+                <h3 class="card-title">Retired</h3>
+                <svg class="card-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <polyline points="3 6 5 6 21 6"></polyline>
+                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+            </div>
+            <div class="card-value">{{ stats.by_status.retired or 0 }}</div>
+            <div class="card-footer">Decommissioned</div>
+        </div>
+    </div>
+    {% endif %}
+</section>
+
+<!-- Filters and Search -->
+<section class="section">
+    <h3 class="section-subtitle">Filter & Search</h3>
+
+    <form method="get" action="/cmdb" class="filter-form">
+        <div class="filter-grid">
+            <!-- CI Type Filter -->
+            <div class="filter-item">
+                <label for="type" class="filter-label">CI Type</label>
+                <select name="type" id="type" class="filter-select">
+                    <option value="">All Types</option>
+                    {% for ci_type in ci_types %}
+                    <option value="{{ ci_type }}" {% if current_filters.type==ci_type %}selected{% endif %}>
+                        {{ ci_type.title() }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Environment Filter -->
+            <div class="filter-item">
+                <label for="environment" class="filter-label">Environment</label>
+                <select name="environment" id="environment" class="filter-select">
+                    <option value="">All Environments</option>
+                    {% for env in environments %}
+                    <option value="{{ env }}" {% if current_filters.environment==env %}selected{% endif %}>
+                        {{ env.upper() }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Status Filter -->
+            <div class="filter-item">
+                <label for="status" class="filter-label">Status</label>
+                <select name="status" id="status" class="filter-select">
+                    <option value="">All Statuses</option>
+                    {% for status in statuses %}
+                    <option value="{{ status }}" {% if current_filters.status==status %}selected{% endif %}>
+                        {{ status.title() }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Search -->
+            <div class="filter-item filter-item-search">
+                <label for="search" class="filter-label">Search</label>
+                <input type="text" name="search" id="search" class="filter-input" placeholder="Name, hostname, IP..."
+                    value="{{ current_filters.search or '' }}">
+            </div>
+
+            <!-- Buttons -->
+            <div class="filter-item filter-item-buttons">
+                <button type="submit" class="btn btn-primary">
+                    <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.35-4.35"></path>
+                    </svg>
+                    Apply
+                </button>
+                <a href="/cmdb" class="btn btn-secondary">Clear</a>
+            </div>
+        </div>
+    </form>
+</section>
+
+<!-- CI List Table -->
+<section class="section">
+    <h3 class="section-subtitle">Configuration Items ({{ cis|length }})</h3>
+
+    {% if cis %}
+    <div class="table-container">
+        <table class="table cmdb-table">
+            <thead>
+                <tr>
+                    <th>CI Name</th>
+                    <th>Type</th>
+                    <th>Environment</th>
+                    <th>Status</th>
+                    <th>Owner</th>
+                    <th>Location</th>
+                    <th>Monitoring</th>
+                    <th>Criticality</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ci in cis %}
+                <tr>
+                    <td>
+                        <div class="ci-name-cell">
+                            <strong>{{ ci.ci_name }}</strong>
+                            {% if ci.hostname %}
+                            <span class="ci-hostname">{{ ci.hostname }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td>
+                        <span class="ci-type-badge ci-type-{{ ci.ci_type.value }}">
+                            {{ ci.ci_type.value.upper() }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge badge-env-{{ ci.environment.value }}">
+                            {{ ci.environment.value.upper() }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {{ ci.get_status_color() }}">
+                            {{ ci.status.value.title() }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="owner-cell">
+                            <div>{{ ci.owner_name }}</div>
+                            <small class="text-muted">{{ ci.owner_department }}</small>
+                        </div>
+                    </td>
+                    <td>{{ ci.location }}</td>
+                    <td>
+                        {% if ci.monitoring_status %}
+                        <span class="badge {{ ci.get_monitoring_color() }}">
+                            {{ ci.monitoring_status.upper() }}
+                        </span>
+                        {% else %}
+                        <span class="text-muted">N/A</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {{ ci.get_criticality_color() }}">
+                            {{ ci.criticality.value.upper() }}
+                        </span>
+                    </td>
+                    <td>
+                        <a href="/cmdb/{{ ci.ci_id }}" class="btn-link">View Details</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <svg class="empty-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.35-4.35"></path>
+        </svg>
+        <p class="empty-text">No configuration items found</p>
+        <p class="empty-subtext">Try adjusting your filters or search query</p>
+    </div>
+    {% endif %}
+</section>
+
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .cmdb-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: var(--spacing-lg);
+    }
+
+    .section-subtitle {
+        color: var(--color-text-secondary);
+        font-size: var(--font-size-sm);
+        margin-bottom: var(--spacing-lg);
+    }
+
+    .cards-grid-5 {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+
+    .card-muted {
+        border-color: var(--color-border);
+    }
+
+    .card-muted .card-value {
+        color: var(--color-text-muted);
+    }
+
+    /* Filter Form */
+    .filter-form {
+        background: var(--color-bg-tertiary);
+        padding: var(--spacing-lg);
+        border-radius: var(--radius-lg);
+    }
+
+    .filter-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: var(--spacing-md);
+        align-items: end;
+    }
+
+    .filter-item-search {
+        grid-column: span 2;
+    }
+
+    .filter-item-buttons {
+        display: flex;
+        gap: var(--spacing-sm);
+    }
+
+    .filter-label {
+        display: block;
+        font-size: var(--font-size-sm);
+        font-weight: 500;
+        color: var(--color-text-secondary);
+        margin-bottom: var(--spacing-xs);
+    }
+
+    .filter-select,
+    .filter-input {
+        width: 100%;
+        padding: var(--spacing-sm) var(--spacing-md);
+        background: var(--color-bg-primary);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius-md);
+        color: var(--color-text-primary);
+        font-size: var(--font-size-sm);
+        transition: border-color var(--transition-fast);
+    }
+
+    .filter-select:focus,
+    .filter-input:focus {
+        outline: none;
+        border-color: var(--color-neutral);
+    }
+
+    .btn-secondary {
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-primary);
+        border: 1px solid var(--color-border);
+    }
+
+    .btn-secondary:hover {
+        background: var(--color-bg-primary);
+    }
+
+    /* CMDB Table */
+    .cmdb-table {
+        font-size: var(--font-size-sm);
+    }
+
+    .ci-name-cell {
+        display: flex;
+        flex-direction: column;
+        gap: var(--spacing-xs);
+    }
+
+    .ci-hostname {
+        font-size: var(--font-size-xs);
+        color: var(--color-text-muted);
+        font-family: 'Monaco', monospace;
+    }
+
+    .ci-type-badge {
+        display: inline-block;
+        padding: var(--spacing-xs) var(--spacing-sm);
+        border-radius: var(--radius-sm);
+        font-size: var(--font-size-xs);
+        font-weight: 600;
+        text-transform: uppercase;
+    }
+
+    .ci-type-server {
+        background: rgba(59, 130, 246, 0.2);
+        color: #60a5fa;
+    }
+
+    .ci-type-vm {
+        background: rgba(139, 92, 246, 0.2);
+        color: #a78bfa;
+    }
+
+    .ci-type-network {
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+    }
+
+    .ci-type-storage {
+        background: rgba(245, 158, 11, 0.2);
+        color: #fbbf24;
+    }
+
+    .ci-type-endpoint {
+        background: rgba(236, 72, 153, 0.2);
+        color: #f472b6;
+    }
+
+    .ci-type-application {
+        background: rgba(99, 102, 241, 0.2);
+        color: #818cf8;
+    }
+
+    .badge-env-prod {
+        background: rgba(239, 68, 68, 0.2);
+        color: #f87171;
+        border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .badge-env-uat {
+        background: rgba(245, 158, 11, 0.2);
+        color: #fbbf24;
+        border: 1px solid rgba(245, 158, 11, 0.3);
+    }
+
+    .badge-env-dev {
+        background: rgba(59, 130, 246, 0.2);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+
+    .badge-env-dr {
+        background: rgba(139, 92, 246, 0.2);
+        color: #a78bfa;
+        border: 1px solid rgba(139, 92, 246, 0.3);
+    }
+
+    .status-muted {
+        background: var(--color-bg-tertiary);
+        color: var(--color-text-muted);
+        border: 1px solid var(--color-border);
+    }
+
+    .owner-cell {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .btn-link {
+        color: var(--color-neutral);
+        text-decoration: none;
+        font-weight: 500;
+        font-size: var(--font-size-sm);
+        transition: color var(--transition-fast);
+    }
+
+    .btn-link:hover {
+        color: #60a5fa;
+        text-decoration: underline;
+    }
+
+    .empty-subtext {
+        color: var(--color-text-muted);
+        font-size: var(--font-size-sm);
+        margin-top: var(--spacing-sm);
+    }
+
+    @media (max-width: 768px) {
+        .filter-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .filter-item-search {
+            grid-column: span 1;
+        }
+
+        .cmdb-table {
+            font-size: var(--font-size-xs);
+        }
+    }
+</style>
+{% endblock %}
